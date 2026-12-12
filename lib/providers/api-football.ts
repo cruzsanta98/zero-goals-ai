@@ -36,13 +36,22 @@ async function request<T>(path: string, params: Record<string, string>) {
   return json.response;
 }
 
+export function mapFixtureStatus(short: string): Fixture["status"] {
+  const status = short.toUpperCase();
+  if (["NS", "TBD"].includes(status)) return "scheduled";
+  if (["FT", "AET", "PEN"].includes(status)) return "finished";
+  if (["PST", "CANC", "ABD", "AWD", "WO"].includes(status)) return "postponed";
+  if (["1H", "HT", "2H", "ET", "BT", "P", "SUSP", "INT", "LIVE"].includes(status)) return "live";
+  return "unknown";
+}
+
 export async function getFixtures(date: string): Promise<Fixture[]> {
   const rows = await request<RawFixture>("/fixtures", { date, timezone: "Europe/Paris" });
   return rows.map(row => ({
     id: String(row.fixture.id), home: row.teams.home.name, away: row.teams.away.name,
     competition: row.league.name, kickoff: row.fixture.date, source: "API-Football",
     fetchedAt: new Date().toISOString(),
-    status: row.fixture.status.short === "NS" || row.fixture.status.short === "TBD" ? "scheduled" : row.fixture.status.short === "FT" ? "finished" : "postponed"
+    status: mapFixtureStatus(row.fixture.status.short)
   }));
 }
 
