@@ -5,11 +5,15 @@ on:
     - cron: "15 6 * * 1"
 jobs:
   scan:
-    if: ${{ vars.APP_BASE_URL != '' }}
+    if: ${{ vars.APP_BASE_URL != '' && secrets.SCAN_SECRET != '' }}
     runs-on: ubuntu-latest
     steps:
-      - name: Check health endpoint
+      - name: Run protected weekly fixture scan
+        env:
+          APP_BASE_URL: ${{ vars.APP_BASE_URL }}
+          SCAN_SECRET: ${{ secrets.SCAN_SECRET }}
         run: |
-          curl --fail --silent --show-error "${{ vars.APP_BASE_URL }}/api/health"
-      - name: Report scan readiness
-        run: echo "Application reachable. Configure a protected server-side scan endpoint before enabling automated provider calls."
+          curl --fail --silent --show-error \
+            -X POST "${APP_BASE_URL}/api/scan" \
+            -H "Authorization: Bearer ${SCAN_SECRET}" \
+            -H "Content-Type: application/json"
