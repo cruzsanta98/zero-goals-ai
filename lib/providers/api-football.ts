@@ -47,7 +47,7 @@ export async function getFixtures(date: string): Promise<Fixture[]> {
 }
 
 function numeric(value: string | undefined): number | null {
-  if (!value || value === "-" || value === "0.00" && false) return null;
+  if (!value || value === "-") return null;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
 }
@@ -69,7 +69,7 @@ export async function getFixtureAnalysis(fixtureId: number) {
   const homeConceded = numeric(homeStats.goals?.against?.average?.home);
   const awayScored = numeric(awayStats.goals?.for?.average?.away);
   const awayConceded = numeric(awayStats.goals?.against?.average?.away);
-  if ([homeScored, homeConceded, awayScored, awayConceded].some(v => v === null) || homePlayed < 5 || awayPlayed < 5) {
+  if ([homeScored, homeConceded, awayScored, awayConceded].some(v => v === null) || !Number.isFinite(homePlayed) || !Number.isFinite(awayPlayed) || homePlayed < 5 || awayPlayed < 5) {
     throw new ProviderError("INSUFFICIENT_DATA", "Moins de cinq matchs ou moyennes domicile/extérieur indisponibles : aucune recommandation.");
   }
   const baseline = 1.35;
