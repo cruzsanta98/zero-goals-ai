@@ -1,0 +1,15 @@
+name: Weekly fixture scan (opt-in)
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "15 6 * * 1"
+jobs:
+  scan:
+    if: ${{ vars.APP_BASE_URL != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check health endpoint
+        run: |
+          curl --fail --silent --show-error "${{ vars.APP_BASE_URL }}/api/health"
+      - name: Report scan readiness
+        run: echo "Application reachable. Configure a protected server-side scan endpoint before enabling automated provider calls."
