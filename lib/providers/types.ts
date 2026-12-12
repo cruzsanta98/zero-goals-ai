@@ -6,7 +6,7 @@ export type Fixture = {
   kickoff: string;
   source: string;
   fetchedAt: string;
-  status: "scheduled" | "finished" | "postponed";
+  status: "scheduled" | "live" | "finished" | "postponed" | "unknown";
 };
 
 export type TeamMetrics = {
