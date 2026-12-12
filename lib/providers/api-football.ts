@@ -31,7 +31,16 @@ async function request<T>(path: string, params: Record<string, string>) {
   if (response.status === 429) throw new ProviderError("RATE_LIMITED", "Quota fournisseur atteint. Réessayez après réinitialisation.");
   if (!response.ok) throw new ProviderError("UPSTREAM_ERROR", `Le fournisseur a répondu HTTP ${response.status}.`);
   const json = await response.json() as ApiFootballResponse<T>;
-  if (json.errors && Object.keys(json.errors as object).length) throw new ProviderError("UPSTREAM_ERROR", "Le fournisseur a retourné une erreur de validation ou de quota.");
+  if (json.errors && Object.keys(json.errors as object).length) {
+    const details = Object.values(json.errors as Record<string, unknown>)
+      .map(value => typeof value === "string" ? value : JSON.stringify(value))
+      .filter(Boolean)
+      .join("; ")
+      .slice(0, 180);
+    throw new ProviderError("UPSTREAM_ERROR", details
+      ? `Le fournisseur a refusé la requête : ${details}`
+      : "Le fournisseur a retourné une erreur de validation ou de quota.");
+  }
   if (!Array.isArray(json.response)) throw new ProviderError("INVALID_RESPONSE", "Format de réponse fournisseur inattendu.");
   return json.response;
 }
@@ -47,12 +56,16 @@ export function mapFixtureStatus(short: string): Fixture["status"] {
 
 export async function getFixtures(date: string): Promise<Fixture[]> {
   const rows = await request<RawFixture>("/fixtures", { date, timezone: "Europe/Paris" });
-  return rows.map(row => ({
-    id: String(row.fixture.id), home: row.teams.home.name, away: row.teams.away.name,
-    competition: row.league.name, kickoff: row.fixture.date, source: "API-Football",
-    fetchedAt: new Date().toISOString(),
-    status: mapFixtureStatus(row.fixture.status.short)
-  }));
+  return rows
+    .map(row => ({
+      id: String(row.fixture.id), home: row.teams.home.name, away: row.teams.away.name,
+      competition: row.league.name, kickoff: row.fixture.date, source: "API-Football",
+      fetchedAt: new Date().toISOString(),
+      status: mapFixtureStatus(row.fixture.status.short)
+    }))
+    // Keep the live feed actionable: hide completed, postponed and unknown fixtures.
+    .filter(fixture => fixture.status === "scheduled" || fixture.status === "live")
+    .sort((a, b) => Date.parse(a.kickoff) - Date.parse(b.kickoff));
 }
 
 function numeric(value: string | undefined): number | null {
